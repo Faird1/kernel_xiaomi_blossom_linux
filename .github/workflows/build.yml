@@ -2,12 +2,12 @@ name: Build kernel
 
 on:
   push:
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
-  KERNEL_REPO: https://github.com/99-blossom/kernel_xiaomi_blossom_linux
   KERNEL_DIR: kernel_src
   DEFCONFIG: blossom_linux_defconfig
   CROSS_COMPILE: aarch64-linux-gnu-
@@ -58,9 +58,11 @@ jobs:
           ccache --zero-stats
           ccache --show-stats
 
-      - name: Clone kernel sources
-        run: |
-          git clone --depth=1 --no-tags "$KERNEL_REPO" "$KERNEL_DIR"
+      - name: Checkout kernel sources
+        uses: actions/checkout@v4
+        with:
+          path: ${{ env.KERNEL_DIR }}
+          fetch-depth: 1
 
       - name: Generate defconfig
         working-directory: ${{ env.KERNEL_DIR }}
@@ -133,6 +135,9 @@ jobs:
           if [ -s out/arch/arm64/boot/Image.gz ]; then
             ls -lh out/arch/arm64/boot/Image.gz
           fi
+          cp out/.config out/kernel.config
+          curl -sL -o /tmp/check-config.sh https://raw.githubusercontent.com/moby/moby/master/contrib/check-config.sh
+          bash /tmp/check-config.sh out/kernel.config || true
 
       - name: Prepare release tag
         id: tag
@@ -146,6 +151,9 @@ jobs:
           path: |
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz
+            ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz-dtb
+            ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/dts/mediatek/mt6765.dtb
+            ${{ env.KERNEL_DIR }}/out/kernel.config
           if-no-files-found: warn
 
       - name: Publish GitHub Release
@@ -156,3 +164,5 @@ jobs:
           files: |
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz
+            ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/dts/mediatek/mt6765.dtb
+            ${{ env.KERNEL_DIR }}/out/kernel.config

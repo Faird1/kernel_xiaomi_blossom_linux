@@ -864,6 +864,19 @@ ssize_t __modver_version_show(struct module_attribute *mattr,
 extern const struct module_version_attribute *__start___modver[];
 extern const struct module_version_attribute *__stop___modver[];
 
+static bool __init modver_name_already_seen(
+	const struct module_version_attribute **p)
+{
+	const struct module_version_attribute **q;
+
+	for (q = __start___modver; q < p; q++) {
+		if (!strcmp((*q)->module_name, (*p)->module_name))
+			return true;
+	}
+
+	return false;
+}
+
 static void __init version_sysfs_builtin(void)
 {
 	const struct module_version_attribute **p;
@@ -871,6 +884,17 @@ static void __init version_sysfs_builtin(void)
 
 	for (p = __start___modver; p < __stop___modver; p++) {
 		const struct module_version_attribute *vattr = *p;
+
+		/*
+		 * Some downstream trees build two composite modules with the
+		 * same name (e.g. drivers/tee/tee.o and
+		 * drivers/tee/teei/300/tee/tee.o both expose a "tee" module
+		 * version).  Only one "version" attribute can exist per module
+		 * kobject, so keep the first one and skip the duplicates
+		 * instead of triggering a sysfs_warn_dup() stack dump.
+		 */
+		if (modver_name_already_seen(p))
+			continue;
 
 		mk = locate_module_kobject(vattr->module_name);
 		if (mk) {

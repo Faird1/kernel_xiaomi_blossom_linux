@@ -162,7 +162,7 @@ jobs:
               echo "ERROR: required config missing: $line" >&2
               missing=1
             fi
-          done < "$GITHUB_WORKSPACE/.github/required-configs.txt"
+          done < "$GITHUB_WORKSPACE/${{ env.KERNEL_DIR }}/.github/required-configs.txt"
           if [ "$missing" -ne 0 ]; then
             exit 1
           fi

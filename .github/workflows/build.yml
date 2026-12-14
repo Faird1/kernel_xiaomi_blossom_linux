@@ -168,12 +168,8 @@ jobs:
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
           cd out/arch/arm64/boot
-          sha256sum \
-            Image \
-            Image.gz \
-            Image.gz-dtb \
-            dts/mediatek/mt6765.dtb \
-            > "$GITHUB_WORKSPACE/SHA256SUMS"
+          sha256sum Image Image.gz Image.gz-dtb > "$GITHUB_WORKSPACE/SHA256SUMS"
+          (cd dts/mediatek && sha256sum mt6765.dtb >> "$GITHUB_WORKSPACE/SHA256SUMS")
           cat "$GITHUB_WORKSPACE/SHA256SUMS"
 
       - name: Prepare release tag

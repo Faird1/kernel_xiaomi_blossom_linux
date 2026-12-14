@@ -30,7 +30,7 @@ and power management, sensors, etc.).
   rt2800usb, Bluetooth USB / UART / RFCOMM / BNEP / HIDP / LE.
 - **Security / hardening**: FORTIFY_SOURCE, hardened usercopy, strong stack
   protector, strict kernel/module RWX, BPF JIT, unprivileged BPF disabled by
-  default, Yama and AppArmor (built-in, DAC stays the default LSM), SysRq and
+  default, Yama LSM (in addition to the base security framework), SysRq and
   debugfs.
 - **Crypto**: XTS/CBC/CTS, GCM/CCM, ChaCha20/Poly1305, Serpent, Twofish,
   Camellia, Blowfish, CAST5/6, SHA-3, ECDH/DH and AF_ALG userspace APIs.

@@ -28,10 +28,11 @@ and power management, sensors, etc.).
 - **USB / wireless**: USB gadget configfs, ACM, USB serial adapters
   (CH341, CP210x, FTDI, PL2303, option), USB Ethernet, ath9k_htc, mt7601u,
   rt2800usb, Bluetooth USB / UART / RFCOMM / BNEP / HIDP / LE.
-- **Security / hardening**: FORTIFY_SOURCE, hardened usercopy, strong stack
-  protector, strict kernel/module RWX, BPF JIT, unprivileged BPF disabled by
-  default, Yama LSM (in addition to the base security framework), SysRq and
-  debugfs.
+- **Security / hardening**: hardened usercopy, strong stack protector, strict
+  kernel/module RWX, BPF JIT, unprivileged BPF disabled by default, Yama LSM
+  (in addition to the base security framework), SysRq and debugfs.
+  FORTIFY_SOURCE is not enabled because this 4.19 Kconfig disables it for
+  clang builds.
 - **Crypto**: XTS/CBC/CTS, GCM/CCM, ChaCha20/Poly1305, Serpent, Twofish,
   Camellia, Blowfish, CAST5/6, SHA-3, ECDH/DH and AF_ALG userspace APIs.
 

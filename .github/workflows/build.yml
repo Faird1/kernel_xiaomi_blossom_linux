@@ -2,10 +2,15 @@ name: Build kernel
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: kernel-build-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   KERNEL_DIR: kernel_src
@@ -17,8 +22,15 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
+      - name: Checkout kernel sources
+        uses: actions/checkout@v4
+        with:
+          path: ${{ env.KERNEL_DIR }}
+          fetch-depth: 1
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -46,8 +58,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}
+          key: ccache-${{ runner.os }}-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/blossom_linux_defconfig') }}-${{ github.run_id }}
           restore-keys: |
+            ccache-${{ runner.os }}-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/blossom_linux_defconfig') }}-
             ccache-${{ runner.os }}-${{ github.ref_name }}-
             ccache-${{ runner.os }}-
 
@@ -57,12 +70,6 @@ jobs:
           ccache --max-size=2G
           ccache --zero-stats
           ccache --show-stats
-
-      - name: Checkout kernel sources
-        uses: actions/checkout@v4
-        with:
-          path: ${{ env.KERNEL_DIR }}
-          fetch-depth: 1
 
       - name: Generate defconfig
         working-directory: ${{ env.KERNEL_DIR }}
@@ -125,19 +132,52 @@ jobs:
         run: |
           ccache --show-stats
 
-      - name: Check build output
+      - name: Check build output and required config
         working-directory: ${{ env.KERNEL_DIR }}
         run: |
-          test -s out/arch/arm64/boot/Image
+          for f in \
+            out/arch/arm64/boot/Image \
+            out/arch/arm64/boot/Image.gz \
+            out/arch/arm64/boot/dts/mediatek/mt6765.dtb; do
+            test -s "$f"
+            ls -lh "$f"
+          done
 
-          ls -lh out/arch/arm64/boot/Image
+          # The build does not emit Image.gz-dtb by itself; assemble it from
+          # the gzipped kernel and the DTB (same layout used by debian-blossom).
+          cat out/arch/arm64/boot/Image.gz \
+            out/arch/arm64/boot/dts/mediatek/mt6765.dtb \
+            > out/arch/arm64/boot/Image.gz-dtb
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
 
-          if [ -s out/arch/arm64/boot/Image.gz ]; then
-            ls -lh out/arch/arm64/boot/Image.gz
-          fi
           cp out/.config out/kernel.config
-          curl -sL -o /tmp/check-config.sh https://raw.githubusercontent.com/moby/moby/master/contrib/check-config.sh
+
+          missing=0
+          while IFS= read -r line; do
+            case "$line" in
+              ''|'#'*) continue ;;
+            esac
+            if ! grep -qxF "$line" out/kernel.config; then
+              echo "ERROR: required config missing: $line" >&2
+              missing=1
+            fi
+          done < "$GITHUB_WORKSPACE/${{ env.KERNEL_DIR }}/.github/required-configs.txt"
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required config options are enabled."
+
+          curl -fsSL -o /tmp/check-config.sh https://raw.githubusercontent.com/moby/moby/master/contrib/check-config.sh
           bash /tmp/check-config.sh out/kernel.config || true
+
+      - name: Create checksums
+        working-directory: ${{ env.KERNEL_DIR }}
+        run: |
+          cd out/arch/arm64/boot
+          sha256sum Image Image.gz Image.gz-dtb > "$GITHUB_WORKSPACE/SHA256SUMS"
+          (cd dts/mediatek && sha256sum mt6765.dtb >> "$GITHUB_WORKSPACE/SHA256SUMS")
+          cat "$GITHUB_WORKSPACE/SHA256SUMS"
 
       - name: Prepare release tag
         id: tag
@@ -154,15 +194,20 @@ jobs:
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz-dtb
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/dts/mediatek/mt6765.dtb
             ${{ env.KERNEL_DIR }}/out/kernel.config
-          if-no-files-found: warn
+            SHA256SUMS
+          if-no-files-found: error
 
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag_name }}
           name: ${{ steps.tag.outputs.tag_name }}
+          fail_on_unmatched_files: true
           files: |
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz
+            ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/Image.gz-dtb
             ${{ env.KERNEL_DIR }}/out/arch/arm64/boot/dts/mediatek/mt6765.dtb
             ${{ env.KERNEL_DIR }}/out/kernel.config
+            SHA256SUMS

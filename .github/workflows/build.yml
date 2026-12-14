@@ -138,11 +138,18 @@ jobs:
           for f in \
             out/arch/arm64/boot/Image \
             out/arch/arm64/boot/Image.gz \
-            out/arch/arm64/boot/Image.gz-dtb \
             out/arch/arm64/boot/dts/mediatek/mt6765.dtb; do
             test -s "$f"
             ls -lh "$f"
           done
+
+          # The build does not emit Image.gz-dtb by itself; assemble it from
+          # the gzipped kernel and the DTB (same layout used by debiani).
+          cat out/arch/arm64/boot/Image.gz \
+            out/arch/arm64/boot/dts/mediatek/mt6765.dtb \
+            > out/arch/arm64/boot/Image.gz-dtb
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
 
           cp out/.config out/kernel.config
 

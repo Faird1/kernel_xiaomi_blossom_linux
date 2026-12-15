@@ -1,0 +1,125 @@
+name: Build mainline 7.3.9 kernel (MT6765 / Xiaomi blossom experimental)
+
+on:
+  push:
+    branches: [ mainline-7.3 ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mainline-kernel-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  KERNEL_TARBALL: linux-7.3.9.tar.xz
+  KERNEL_TARBALL_SHA256: "0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae"
+  KERNEL_URL: "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.9.tar.xz"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository (patch set)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            bc \
+            bison \
+            flex \
+            libssl-dev \
+            libelf-dev \
+            libncurses-dev \
+            dwarves \
+            zstd \
+            cpio \
+            rsync \
+            git \
+            curl \
+            zip \
+            unzip \
+            python3 \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu
+
+      - name: Download and verify Linux 7.3.9
+        run: |
+          curl -fsSL -o "$KERNEL_TARBALL" "$KERNEL_URL"
+          echo "${KERNEL_TARBALL_SHA256}  ${KERNEL_TARBALL}" | sha256sum -c -
+          tar -xf "$KERNEL_TARBALL"
+          test -f linux-7.3.9/Makefile
+
+      - name: Apply MT6765 / Xiaomi blossom patch set
+        run: |
+          gzip -dc patches/mainline-7.3.9-mt6765-xiaomi.patch.gz | patch -p1 -d linux-7.3.9
+          mkdir -p linux-7.3.9/firmware/wifi
+          cp patches/firmware/*.bin linux-7.3.9/firmware/
+          cp patches/firmware/wifi/*.bin linux-7.3.9/firmware/wifi/
+          head -6 linux-7.3.9/Makefile
+
+      - name: Generate blossom_defconfig
+        working-directory: linux-7.3.9
+        run: |
+          make ARCH=arm64 blossom_defconfig
+          grep -E 'CONFIG_(WIFI_FWDL_MT6765_FULLMAC|DRM_PANEL_FT8006S|MTK_STP|MTK_CCCI_MINI|SND_SOC_MT6765|CONSYS_INIT_MT6765)=' .config || true
+
+      - name: Build Image.gz and Xiaomi dandelion DTB
+        working-directory: linux-7.3.9
+        run: |
+          make ARCH=arm64 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            -j"$(( $(nproc) + 1 ))" \
+            Image.gz mediatek/mt6762g-xiaomi-dandelion.dtb
+
+      - name: Collect artifacts and checksums
+        working-directory: linux-7.3.9
+        run: |
+          test -s arch/arm64/boot/Image.gz
+          test -s arch/arm64/boot/dts/mediatek/mt6762g-xiaomi-dandelion.dtb
+          cp .config kernel.config
+          cat include/generated/utsrelease.h
+          cp arch/arm64/boot/Image.gz ../Image.gz
+          cp arch/arm64/boot/dts/mediatek/mt6762g-xiaomi-dandelion.dtb ../mt6762g-xiaomi-dandelion.dtb
+          cp .config ../kernel.config
+          cd ..
+          sha256sum Image.gz mt6762g-xiaomi-dandelion.dtb kernel.config > SHA256SUMS
+          ls -lh Image.gz mt6762g-xiaomi-dandelion.dtb kernel.config
+          cat SHA256SUMS
+
+      - name: Prepare release tag
+        id: tag
+        run: |
+          echo "tag_name=mainline-7.3.9-$(date +'%Y%m%d-%H%M%S')-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mainline-7.3-kernel
+          path: |
+            Image.gz
+            mt6762g-xiaomi-dandelion.dtb
+            kernel.config
+            SHA256SUMS
+          if-no-files-found: error
+
+      - name: Publish experimental release
+        if: github.ref == 'refs/heads/mainline-7.3'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.tag_name }}
+          name: "Experimental mainline 7.3.9 (MT6765 / Xiaomi blossom) ${{ steps.tag.outputs.tag_name }}"
+          fail_on_unmatched_files: true
+          files: |
+            Image.gz
+            mt6762g-xiaomi-dandelion.dtb
+            kernel.config
+            SHA256SUMS

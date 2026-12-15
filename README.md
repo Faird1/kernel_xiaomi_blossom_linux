@@ -1,4 +1,4 @@
-# Linux 4.19.325-cip136-st8-linux-unified for Xiaomi Redmi 9A / 9C (MT6765)
+# Linux 4.19.325-cip137-st8-linux-unified for Xiaomi Redmi 9A / 9C (MT6765)
 
 Linux kernel tree for the Xiaomi Redmi 9A / 9C family (`blossom`, `dandelion`,
 `angelican`, MT6762 / MT6765), based on
@@ -7,8 +7,8 @@ The tree is aimed at running a full Debian / systemd userland on the phone and
 is used by [Faird1/debiani](https://github.com/Faird1/debiani) as its kernel.
 
 The kernel version stays at **4.19.325** (the final 4.19.y point release) with
-the `-cip136-st8` suffix and selected security / bug fixes from the active
-Redmi 9A Linux port. A mainline 7.x port exists for this SoC, but it does not
+the `-cip137-st8` suffix and selected security / bug fixes from CIP v4.19.325-cip137
+plus fixes from the active Redmi 9A Linux port. A mainline 7.x port exists for this SoC, but it does not
 yet cover the hardware needed by a headless server (full connectivity, charger
 and power management, sensors, etc.).
 

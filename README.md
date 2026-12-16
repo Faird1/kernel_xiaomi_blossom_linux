@@ -4,7 +4,7 @@ Linux kernel tree for the Xiaomi Redmi 9A / 9C family (`blossom`, `dandelion`,
 `angelican`, MT6762 / MT6765), based on
 [99-blossom/kernel_xiaomi_blossom_linux](https://github.com/99-blossom/kernel_xiaomi_blossom_linux).
 The tree is aimed at running a full Debian / systemd userland on the phone and
-is used by [Faird1/debiani](https://github.com/Faird1/debiani) as its kernel.
+is used by [Faird1/debian-blossom](https://github.com/Faird1/debian-blossom) as its kernel.
 
 The kernel version stays at **4.19.325** (the final 4.19.y point release) with
 the `-cip137-st8` suffix and selected security / bug fixes from CIP v4.19.325-cip137
@@ -38,7 +38,7 @@ and power management, sensors, etc.).
 
 The expected options are tracked in [`.github/required-configs.txt`](.github/required-configs.txt)
 and checked after every GitHub Actions build, so a dependency change cannot
-silently drop a enabled feature.
+silently drop an enabled feature.
 
 ## Releases and CI
 
@@ -51,7 +51,7 @@ Every push and pull request is built in GitHub Actions with clang; pushes to
 - `SHA256SUMS`
 
 The release tag has the form `build-YYYYMMDD-HHMMSS-<sha>`.
-`Faird1/debiani` repacks this kernel into `boot.img` and combines it with the
+[Faird1/debian-blossom](https://github.com/Faird1/debian-blossom) repacks this kernel into `boot.img` and combines it with the
 Alpican boot base and its Debian rootfs.
 
 ## Building locally
@@ -69,7 +69,7 @@ Outputs land in `arch/arm64/boot/` (`Image`, `Image.gz`, `Image.gz-dtb`) and
 
 - Back up the `boot`, `dtbo`, `lk`, `logo`, `vbmeta` and `nvdata` partitions
   before flashing anything.
-- The kernel is normally flashed as part of a `debiani` release; do not flash
+- The kernel is normally flashed as part of a `debian-blossom` release; do not flash
   `boot.img` built for a different device or boot base.
 - Keep a stock firmware / `mtkclient` recovery path available.
 

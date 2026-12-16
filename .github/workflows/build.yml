@@ -144,7 +144,7 @@ jobs:
           done
 
           # The build does not emit Image.gz-dtb by itself; assemble it from
-          # the gzipped kernel and the DTB (same layout used by debiani).
+          # the gzipped kernel and the DTB (same layout used by debian-blossom).
           cat out/arch/arm64/boot/Image.gz \
             out/arch/arm64/boot/dts/mediatek/mt6765.dtb \
             > out/arch/arm64/boot/Image.gz-dtb
